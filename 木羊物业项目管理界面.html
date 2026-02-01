@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>木羊物业 - 项目管理</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+        body { background-color: #f5f7fa; color: #333; padding: 20px; line-height: 1.6; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 30px; padding-bottom: 20px; border-bottom: 3px solid #2c8bff; }
+        h1 { color: #2c8bff; font-size: 2.5em; margin-bottom: 10px; }
+        .subtitle { color: #666; font-size: 1.1em; }
+        .controls { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 25px; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
+        .filter-btn { padding: 8px 20px; border: none; border-radius: 20px; background: #e9ecef; color: #495057; cursor: pointer; font-weight: 600; transition: all 0.3s; }
+        .filter-btn:hover { background: #dde1e6; }
+        .filter-btn.active { background: #2c8bff; color: white; }
+        #exportBtn, #addBtn { padding: 10px 25px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: background 0.3s; }
+        #exportBtn:hover { background: #218838; }
+        #addBtn { background: #ffc107; margin-left: auto; }
+        #addBtn:hover { background: #e0a800; }
+        .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px; }
+        .project-card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 16px rgba(0,0,0,0.08); transition: transform 0.3s, box-shadow 0.3s; }
+        .project-card:hover { transform: translateY(-5px); box-shadow: 0 12px 24px rgba(0,0,0,0.12); }
+        .card-header { padding: 20px; background: linear-gradient(135deg, #2c8bff, #0066cc); color: white; }
+        .project-name { font-size: 1.4em; font-weight: 700; margin-bottom: 5px; }
+        .project-city { display: inline-block; background: rgba(255,255,255,0.2); padding: 3px 10px; border-radius: 12px; font-size: 0.85em; }
+        .card-body { padding: 20px; }
+        .info-row { margin-bottom: 12px; display: flex; }
+        .info-label { flex: 0 0 100px; font-weight: 600; color: #555; }
+        .info-value { flex: 1; color: #222; }
+        .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+        .tag { background: #e7f1ff; color: #0066cc; padding: 4px 10px; border-radius: 15px; font-size: 0.85em; }
+        .card-footer { padding: 15px 20px; background: #f8f9fa; border-top: 1px solid #eee; display: flex; justify-content: space-between; font-size: 0.9em; color: #6c757d; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+        .modal-content { background-color: white; margin: 5% auto; padding: 30px; border-radius: 12px; width: 90%; max-width: 600px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .modal h2 { margin-bottom: 20px; color: #2c8bff; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #444; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 1em; }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .form-actions { text-align: right; margin-top: 25px; }
+        .form-actions button { padding: 10px 25px; margin-left: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        #saveBtn { background: #28a745; color: white; }
+        #saveBtn:hover { background: #218838; }
+        #cancelBtn { background: #6c757d; color: white; }
+        #cancelBtn:hover { background: #545b62; }
+        #message { margin-top: 20px; padding: 12px; border-radius: 6px; text-align: center; font-weight: bold; display: none; }
+        .message-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .message-error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>木羊物业</h1>
+            <p class="subtitle">楼盘项目信息管理系统</p>
+        </header>
+
+        <div class="controls">
+            <span>筛选城市：</span>
+            <button class="filter-btn active" data-city="all">全部</button>
+            <button class="filter-btn" data-city="珠海">珠海</button>
+            <button class="filter-btn" data-city="中山">中山</button>
+            <button id="exportBtn">导出数据 (CSV)</button>
+            <button id="addBtn">+ 添加新项目</button>
+        </div>
+
+        <div id="message"></div>
+
+        <div id="projectsContainer" class="projects-grid">
+            <!-- 项目卡片将由JavaScript动态生成 -->
+        </div>
+    </div>
+
+    <!-- 添加/编辑项目模态框 -->
+    <div id="projectModal" class="modal">
+        <div class="modal-content">
+            <h2>添加新楼盘项目</h2>
+            <form id="projectForm">
+                <div class="form-group">
+                    <label for="inputName">项目名称 *</label>
+                    <input type="text" id="inputName" required>
+                </div>
+                <div class="form-group">
+                    <label for="inputCity">城市 *</label>
+                    <select id="inputCity" required>
+                        <option value="">请选择</option>
+                        <option value="珠海">珠海</option>
+                        <option value="中山">中山</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="inputSize">户型/规模</label>
+                    <input type="text" id="inputSize" placeholder="例如：约155-325㎡">
+                </div>
+                <div class="form-group">
+                    <label for="inputTags">核心卖点/标签 (用逗号分隔)</label>
+                    <input type="text" id="inputTags" placeholder="例如：海景房, 学区房, 地铁口">
+                </div>
+                <div class="form-group">
+                    <label for="inputPrice">价格参考/备注</label>
+                    <textarea id="inputPrice" placeholder="例如：65万起，或待补充"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="inputSource">信息来源</label>
+                    <input type="text" id="inputSource" placeholder="例如：楼盘资料、聊天记录、收藏">
+                </div>
+                <div class="form-group">
+                    <label for="inputContact">相关联系人</label>
+                    <input type="text" id="inputContact" placeholder="例如：FBB 姚泽璇">
+                </div>
+                <div class="form-actions">
+                    <button type="button" id="cancelBtn">取消</button>
+                    <button type="submit" id="saveBtn">保存项目</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 初始项目数据 (基于您提供的聊天记录)
+        let projects = [
+            { id: 1, name: "盛东·江山赋", city: "珠海", size: "约155-325㎡", tags: ["山海湖园藏品级资产", "主城云顶大宅"], price: "资料待补充", source: "楼盘资料", contact: "待补充", status: "待跟进", viewings: "" },
+            { id: 2, name: "华发·云玺", city: "珠海", size: "约50万㎡社区", tags: ["一线半山海景奢宅", "港湾生活社区"], price: "资料待补充", source: "楼盘资料", contact: "待补充", status: "待跟进", viewings: "" },
+            { id: 3, name: "时代都荟大境", city: "珠海", size: "75㎡两房（示例）", tags: ["百万大盘", "新加坡样板区"], price: "65万起", source: "楼盘资料", contact: "FBB 姚泽璇", status: "待跟进", viewings: "" },
+            { id: 4, name: "中澳·湖心印象", city: "珠海", size: "资料待补充", tags: ["资料待补充"], price: "[笔记] 形式提及", source: "FBB 姚泽璇 (聊天记录)", contact: "待补充", status: "待跟进", viewings: "" },
+            { id: 5, name: "中澳春城", city: "中山", size: "资料待补充", tags: ["人性化与智慧", "品质生活新高度", "有本期样板房"], price: "[笔记] 形式提及", source: "成达策划林巧 (聊天记录)", contact: "成达策划林巧", status: "待跟进", viewings: "" },
+            { id: 6, name: "遠洋繁花里", city: "中山", size: "资料待补充", tags: ["社区自带香港直通车（已开通）", "直达太子湾"], price: "资料待补充", source: "收藏信息", contact: "待补充", status: "待跟进", viewings: "" }
+        ];
+
+        let currentFilter = 'all';
+        let nextId = projects.length + 1;
+
+        // DOM 元素
+        const projectsContainer = document.getElementById('projectsContainer');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const exportBtn = document.getElementById('exportBtn');
+        const addBtn = document.getElementById('addBtn');
+        const modal = document.getElementById('projectModal');
+        const projectForm = document.getElementById('projectForm');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const messageDiv = document.getElementById('message');
+
+        // 初始化：渲染项目卡片
+        renderProjects();
+
+        // 事件监听：城市筛选按钮
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.city;
+                renderProjects();
+            });
+        });
+
+        // 事件监听：导出数据为CSV
+        exportBtn.addEventListener('click', () => {
+            const headers = ['序号','项目名称','城市','户型/规模','核心卖点/标签','价格参考/备注','信息来源','相关联系人','项目状态','带看记录'];
+            const csvRows = [headers.join(',')];
+            projects.forEach(p => {
+                const row = [
+                    p.id,
+                    `"${p.name}"`,
+                    `"${p.city}"`,
+                    `"${p.size}"`,
+                    `"${p.tags.join(', ')}"`,
+                    `"${p.price}"`,
+                    `"${p.source}"`,
+                    `"${p.contact}"`,
+                    `"${p.status}"`,
+                    `"${p.viewings}"`
+                ];
+                csvRows.push(row.join(','));
+            });
+            const csvString = csvRows.join('\n');
+            const blob = new Blob(['\ufeff' + csvString], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `木羊物业_项目列表_${new Date().toLocaleDateString('zh-CN')}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showMessage('数据已成功导出为CSV文件！', 'success');
+        });
+
+        // 事件监听：打开添加项目模态框
+        addBtn.addEventListener('click', () => {
+            projectForm.reset();
+            document.getElementById('inputName').focus();
+            modal.style.display = 'block';
+        });
+
+        // 事件监听：关闭模态框
+        cancelBtn.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+        window.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                modal.style.display = 'none';
+            }
+        });
+
+        // 事件监听：保存新项目
+        projectForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const newProject = {
+                id: nextId++,
+                name: document.getElementById('inputName').value.trim(),
+                city: document.getElementById('inputCity').value,
+                size: document.getElementById('inputSize').value.trim() || '资料待补充',
+                tags: document.getElementById('inputTags').value.split(',').map(tag => tag.trim()).filter(tag => tag),
+                price: document.getElementById('inputPrice').value.trim() || '资料待补充',
+                source: document.getElementById('inputSource').value.trim() || '待补充',
+                contact: document.getElementById('inputContact').value.trim() || '待补充',
+                status: '待跟进',
+                viewings: ''
+            };
+            projects.push(newProject);
+            renderProjects();
+            modal.style.display = 'none';
+            showMessage(`项目“${newProject.name}”已成功添加！`, 'success');
+        });
+
+        // 渲染项目卡片
+        function renderProjects() {
+            projectsContainer.innerHTML = '';
+            const filtered = currentFilter === 'all' ? projects : projects.filter(p => p.city === currentFilter);
+            filtered.forEach(project => {
+                const card = document.createElement('div');
+                card.className = 'project-card';
+                card.innerHTML = `
+                    <div class="card-header">
+                        <div class="project-name">${project.name}</div>
+                        <div class="project-city">${project.city}</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="info-row"><span class="info-label">规模/户型:</span><span class="info-value">${project.size}</span></div>
+                        <div class="info-row"><span class="info-label">价格/备注:</span><span class="info-value">${project.price}</span></div>
+                        <div class="info-row"><span class="info-label">来源:</span><span class="info-value">${project.source}</span></div>
+                        <div class="info-row"><span class="info-label">联系人:</span><span class="info-value">${project.contact}</span></div>
+                        <div class="tags">${project.tags.map(tag => `<span class="tag">${tag}</span>`).join('')}</div>
+                    </div>
+                    <div class="card-footer">
+                        <span>状态: <strong>${project.status}</strong></span>
+                        <span>ID: ${project.id}</span>
+                    </div>
+                `;
+                projectsContainer.appendChild(card);
+            });
+        }
+
+        // 显示操作消息
+        function showMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.className = type === 'success' ? 'message-success' : 'message-error';
+            messageDiv.style.display = 'block';
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
